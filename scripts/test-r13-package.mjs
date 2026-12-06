@@ -15,7 +15,7 @@ writeFileSync(join(cwd,'.watchmanconfig'),'{}\n');
 writeFileSync(join(cwd,'schema.graphql'),'type Query { viewer(id: ID): User }\ntype User { id: ID!, name: String! }\n');
 writeFileSync(join(cwd,'relay.config.cjs'),`module.exports={src:'./src',schema:'./schema.graphql',artifactDirectory:'./src/__generated__',language:'rescript',noSourceControl:true};\n`);
 writeFileSync(join(cwd,'rescript.json'),JSON.stringify({name:'relay-r13-smoke',sources:[{dir:'src',subdirs:true}],dependencies:['@rescript/react','rescript-relay'],'ppx-flags':['rescript-relay/ppx'],jsx:{version:4},'package-specs':{module:'esmodule','in-source':true},suffix:'.res.mjs'},null,2));
-const {mkdirSync}=await import('node:fs');mkdirSync(join(cwd,'src'));
+const {mkdirSync}=await import('node:fs');mkdirSync(join(cwd,'src/__generated__'),{recursive:true});
 const source=join(cwd,'src/Compatibility.res');
 const original='module Query = %relay(`query CompatibilityQuery($id: ID) { viewer(id: $id) { id name } }`)\nlet use = Query.use\n';
 writeFileSync(source,original);
