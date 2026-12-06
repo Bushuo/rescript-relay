@@ -10,24 +10,21 @@
 var path = require("path");
 var cp = require("child_process");
 var fs = require("fs");
-var { isNonGlibcLinux } = require("detect-libc");
+var { isNonGlibcLinuxSync } = require("detect-libc");
 var platform = process.platform;
 
 function getRelayCompilerPlatformSuffix() {
-  if (process.platform === "win32") {
-    return "win-x64";
-  } else if (process.platform === "darwin" && process.arch === "x64") {
-    return "macos-x64";
-  } else if (process.platform === "darwin" && process.arch === "arm64") {
+  if (process.platform === "darwin" && process.arch === "arm64") {
     return "macos-arm64";
-  } else if (process.platform === "linux" && isNonGlibcLinux) {
-    return "linux-musl";
-  } else if (process.platform === "linux" && process.arch === "x64") {
+  }
+  if (process.platform === "linux" && process.arch === "x64" && !isNonGlibcLinuxSync()) {
     return "linux-x64";
   }
-
-  return "linux-x64";
+  throw new Error("This ReScript 13 build supports only macOS arm64 and Linux x64 glibc; no compatible compiler is bundled for " + process.platform + "/" + process.arch);
 }
+
+// Fail before extracting any stale/unsupported platform binaries.
+getRelayCompilerPlatformSuffix();
 
 /**
  * Since os.arch returns node binary's target arch, not

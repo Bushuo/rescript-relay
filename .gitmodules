@@ -1,4 +1,3 @@
 [submodule "rescript-relay-compiler"]
 	path = packages/relay
-	url = git@github.com:zth/relay.git
-	branch = rescriptrelay-2.0
+	url = https://github.com/Bushuo/relay.git

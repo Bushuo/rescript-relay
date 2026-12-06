@@ -13,7 +13,7 @@ let internal_cleanObjectFromUndefinedRaw = record =>
     | None => None
     }
   }) {
-  | None => /* Relay expects an empty object, not undefined */ %raw(json`{}`)
+  | None => /* Relay expects an empty object, not undefined */ %raw(`{}`)
   | Some(v) => v
   }
 
