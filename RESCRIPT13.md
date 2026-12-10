@@ -10,7 +10,7 @@ are reviewed.
 - ReScriptRelay base: `4b29b43621ce166716ad7279a2f8b4b5c38ebb9c` (tag 4.6.0).
 - Original generator base: `24c0ec9503478184bdd54b69dcd661650bbcb196`.
 - Patched generator and reusable workflow:
-  `Bushuo/relay@94543b12e777649c33ffd28f93838299b43a8c86`.
+  `Bushuo/relay@d35d3597c9011adb6ae5dff3feda63c4a1522714`.
 - Rust 1.93.1 and the unchanged generator Cargo.lock are enforced.
 - Original npm 4.6.0 archive is SHA-512 verified before preserving its PPX.
 - Actions are pinned by commit. All workflows here use read-only repository
