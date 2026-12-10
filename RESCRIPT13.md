@@ -10,7 +10,7 @@ are reviewed.
 - ReScriptRelay base: `4b29b43621ce166716ad7279a2f8b4b5c38ebb9c` (tag 4.6.0).
 - Original generator base: `24c0ec9503478184bdd54b69dcd661650bbcb196`.
 - Patched generator and reusable workflow:
-  `Bushuo/relay@87d4e1d933fb900599e27289f2e3f39e48881cfc`.
+  `Bushuo/relay@94543b12e777649c33ffd28f93838299b43a8c86`.
 - Rust 1.93.1 and the unchanged generator Cargo.lock are enforced.
 - Original npm 4.6.0 archive is SHA-512 verified before preserving its PPX.
 - Actions are pinned by commit. All workflows here use read-only repository
@@ -40,7 +40,12 @@ postprocessing, install-time Rust build, new secrets or credentials are required
 
 The native source change emits untagged `%raw` payloads in all three generator
 templates. The runtime has the corresponding empty-object payload fix. The
-special `@as(json` attribute syntax is preserved. Original platform PPX bytes
+special `@as(json` attribute syntax is preserved. Fixed ASCII extension filters
+use case-paired basename globs (including dotfiles), equivalent to scalar
+suffix terms, so distro Watchman 4.9 works without suffix-array support. Native
+CI compares query and live-subscription behavior against scalar suffix filters
+on both Linux 4.9 and current macOS Watchman, including exclusions/reinclusion.
+Original platform PPX bytes
 come from the integrity-pinned upstream npm archive, not from a new OCaml build.
 
 After downloading the package artifact, verify SHA256SUMS before installing the
