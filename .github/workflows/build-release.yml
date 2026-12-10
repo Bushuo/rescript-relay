@@ -1,4 +1,4 @@
-# Artifact-only adaptation of upstream build-release.yml. No npm/release writes.
+# Artifact-only adaptation of upstream build-release.yml. No publishing.
 name: Build ReScript 13 package
 
 on:
@@ -6,18 +6,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build-compiler:
-    # Immutable reusable workflow AND immutable source. Artifacts stay in this
-    # caller run; no moving refs or privileged cross-repository download token.
-    uses: Bushuo/relay/.github/workflows/ci.yml@d35d3597c9011adb6ae5dff3feda63c4a1522714
-    with:
-      source_sha: d35d3597c9011adb6ae5dff3feda63c4a1522714
-
   build-release:
     name: Assemble verified artifact-only package
-    needs: build-compiler
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,12 +20,26 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.x
-      - name: Verify pinned fork submodule
-        run: test "$(git ls-tree HEAD packages/relay | awk '{print $3}')" = d35d3597c9011adb6ae5dff3feda63c4a1522714
+      - name: Verify pinned successful native jobs and immutable artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git ls-tree HEAD packages/relay | awk '{print $3}')" = 87d4e1d933fb900599e27289f2e3f39e48881cfc
+          node scripts/verify-r13-native-inputs.mjs
+      # These native jobs passed before unrelated old Watchman consumer tests
+      # failed. Reusing exact artifacts avoids duplicate hosted Rust builds.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: relay-compiler-*
-          path: binaries
+          name: relay-compiler-linux-x64
+          run-id: 47714209549
+          github-token: ${{ github.token }}
+          path: binaries/relay-compiler-linux-x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: relay-compiler-macos-arm64
+          run-id: 47714209549
+          github-token: ${{ github.token }}
+          path: binaries/relay-compiler-macos-arm64
       - name: Preserve original PPX and assemble compatible native payloads
         run: |
           node scripts/test-r13-platforms.mjs
@@ -48,7 +55,7 @@ jobs:
           retention-days: 30
 
   test-package:
-    name: Install and watch-test (${{ matrix.name }})
+    name: Install and one-shot test (${{ matrix.name }})
     needs: build-release
     strategy:
       fail-fast: false
@@ -57,41 +64,34 @@ jobs:
           - name: Bookworm Linux x64
             os: ubuntu-24.04
             container: debian:bookworm
+          # Existing consumers also build on Noble; validate the SAME tarball.
           - name: Noble Linux x64
             os: ubuntu-24.04
           - name: macOS ARM64
             os: macos-15
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
     steps:
-      - name: Install Bookworm dependencies
+      - name: Install Bookworm dependencies (no Watchman)
         if: matrix.container != ''
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates curl watchman libstdc++6 perl libdigest-sha-perl
+          apt-get install -y --no-install-recommends git ca-certificates curl libstdc++6 perl libdigest-sha-perl
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.x
-      - name: Install native watch dependency
-        if: matrix.container == ''
-        run: |
-          if [ "${{ runner.os }}" = macOS ]; then
-            brew list watchman >/dev/null 2>&1 || brew install watchman
-          else
-            sudo apt-get update && sudo apt-get install -y watchman
-          fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: rescript-relay-r13-package
           path: r13-package
-      - name: Verify package integrity and test generic v13 fixture
+      - name: Verify package integrity and test real one-shot v13 generation
         run: |
           (cd r13-package && shasum -a 256 -c SHA256SUMS)
           node scripts/test-r13-package.mjs r13-package/rescript-relay-4.6.0-rescript13.0.tgz

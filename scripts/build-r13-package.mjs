@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, copyFileSync, chmodSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..');
-const expected='d35d3597c9011adb6ae5dff3feda63c4a1522714';
+const expected='87d4e1d933fb900599e27289f2e3f39e48881cfc';
 const integrity='bp1bd3J+KgPW+ZzuLLpcbkGPhtnn9plaVK4epjqHkk2OHsb/eILcJizibbTo1sxpRqDw6KBXjRfx9Chu6dZd/A==';
 const out=join(root,'r13-dist');
 mkdirSync(out,{recursive:true});

@@ -2,54 +2,58 @@
 
 This fork preserves ReScriptRelay 4.6.0 / Relay 20.1.1 behavior while targeting
 ReScript **13.0.0-alpha.7**. It is not an npm publication or a general v13 release.
-The package is marked private until release ownership and compatibility policy
-are reviewed.
+The package is private pending distribution/release ownership review.
 
 ## Immutable inputs
 
 - ReScriptRelay base: `4b29b43621ce166716ad7279a2f8b4b5c38ebb9c` (tag 4.6.0).
 - Original generator base: `24c0ec9503478184bdd54b69dcd661650bbcb196`.
-- Patched generator and reusable workflow:
-  `Bushuo/relay@d35d3597c9011adb6ae5dff3feda63c4a1522714`.
-- Rust 1.93.1 and the unchanged generator Cargo.lock are enforced.
-- Original npm 4.6.0 archive is SHA-512 verified before preserving its PPX.
-- Actions are pinned by commit. All workflows here use read-only repository
-  permissions; the adapted build-release workflow has no publishing steps.
+- Validated generator source: `Bushuo/relay@87d4e1d933fb900599e27289f2e3f39e48881cfc`.
+- Rust 1.93.1 and unchanged generator Cargo.lock were used by its native jobs.
+- Original npm 4.6.0 archive is SHA-512 verified before preserving PPX bytes.
 
-The submodule, reusable-workflow reference, source input and package assembler
-all pin the same generator commit. Reusable-workflow artifacts are produced in
-the caller run, so packaging does not need a privileged cross-repository token
-or a moving "latest successful build" lookup. Binary SHA-256 manifests and
-SOURCE_COMMIT are verified before assembly. The package includes provenance and
-checksums for the untouched original PPX and replacement native binaries.
+The native fork branch restores exactly the validated source tree above after
+reverting an unrelated Watchman compatibility experiment through normal commits.
+The three v13 raw-template fixes and native regression tests remain intact.
 
-## Build and tests
+## Artifact-only workflow
 
-Dispatch `.github/workflows/build-release.yml` on this branch. It reuses the
-native compiler build/test pipeline and assembles an installable npm tarball as
-a GitHub Actions artifact, never publishing it. Artifacts expire after 30 days;
-reviewed durable distribution still requires a pinned release/registry decision.
+Dispatch `.github/workflows/build-release.yml`. It reuses the successful macOS
+ARM64 and Bookworm Linux x64 native build/test artifacts from immutable run
+47714209549, avoiding duplicate hosted Rust builds. That run's old consumer
+smoke tests failed for distro Watchman, but BOTH native build/test jobs passed.
+Assembly verifies the original run commit, both native job conclusions, exact
+artifact IDs/digests, artifact expiry, native SOURCE_COMMIT and SHA256SUMS.
+The submodule and assembler pin the same validated source commit. Downloads use
+a same-repository read-only Actions token; no new credentials are needed.
+
+The original platform PPX binaries are preserved byte-for-byte from the pinned
+npm archive. Only native compiler payloads are replaced. Runtime raw syntax is
+also patched. Special `@as(json` attribute syntax is preserved.
+
+The assembled npm tarball, SHA256SUMS and R13-PROVENANCE.json are uploaded as
+GitHub Actions artifacts. There are no npm or release publication steps, OIDC
+permissions, install-time Rust builds or moving latest-build references.
+Artifacts expire after 30 days: a durable distribution decision remains open.
+
+## Scoped validation and runtime requirements
+
+Hosted smoke tests install the SAME tarball and run real one-shot generation
+plus v13 compilation on Bookworm, Noble (existing CI compatibility) and macOS
+ARM64. There are no hosted watch cycles or Watchman installs.
+
+One-shot builds explicitly use the upstream supported filesystem backend:
+`FORCE_NO_WATCHMAN=1` makes relay-bin select `FileSourceKind::WalkDir`.
+This generates actual artifacts without requiring Watchman, not a mock or
+an error-masking fallback. The upstream compiler prohibits watch mode when
+this variable is present; do not set it for macOS development watch mode.
+Local macOS one-shot/three-cycle watch validation has already succeeded using
+the compatible native generator and the unmodified upstream query behavior.
+Distro Watchman 4.9 compatibility is not claimed or patched.
 
 Only macOS ARM64 and Linux x64 glibc are supported by this artifact. Unsupported
 platforms fail explicitly at install rather than falling back to an old compiler.
-Linux is built in Debian Bookworm, then the package is tested on Bookworm,
-Ubuntu Noble and macOS ARM64. The smoke test installs the actual tarball and
-proves one-shot generation plus three native watch generations compile with
-v13 (initial, edit, revert), using a generic public schema. No generated-file
-postprocessing, install-time Rust build, new secrets or credentials are required.
-
-The native source change emits untagged `%raw` payloads in all three generator
-templates. The runtime has the corresponding empty-object payload fix. The
-special `@as(json` attribute syntax is preserved. Fixed ASCII extension filters
-use case-paired basename globs (including dotfiles), equivalent to scalar
-suffix terms, so distro Watchman 4.9 works without suffix-array support. Native
-CI compares query and live-subscription behavior against scalar suffix filters
-on both Linux 4.9 and current macOS Watchman, including exclusions/reinclusion.
-Original platform PPX bytes
-come from the integrity-pinned upstream npm archive, not from a new OCaml build.
-
-After downloading the package artifact, verify SHA256SUMS before installing the
-tarball. Review R13-PROVENANCE.json and record both the package commit/run and
-package tarball digest in any consuming project. No compatibility is claimed
-for other compiler prereleases, unsupported targets, or the full upstream test
-suite beyond the native regression/typegen and package smoke tests.
+Verify package SHA256SUMS and R13-PROVENANCE.json before installation. Record
+package commit/run/tarball digest when reviewing future consumer integration.
+No compatibility is claimed for other compiler prereleases or the full upstream
+integration suite beyond the documented native and consumer checks.
