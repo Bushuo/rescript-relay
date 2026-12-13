@@ -8,6 +8,11 @@ permissions:
   contents: read
   actions: read
 
+env:
+  R13_NATIVE_RUN_ID: "49114651695"
+  R13_NATIVE_SOURCE_SHA: "2b00c83edd91203fa226e5a61ec841d0c769aaa6"
+
+
 jobs:
   build-release:
     name: Assemble verified artifact-only package
@@ -24,26 +29,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          test "$(git ls-tree HEAD packages/relay | awk '{print $3}')" = 87d4e1d933fb900599e27289f2e3f39e48881cfc
+          test "$(git ls-tree HEAD packages/relay | awk '{print $3}')" = "$R13_NATIVE_SOURCE_SHA"
           node scripts/verify-r13-native-inputs.mjs
-      # These native jobs passed before unrelated old Watchman consumer tests
-      # failed. Reusing exact artifacts avoids duplicate hosted Rust builds.
+          node scripts/test-r13-platforms.mjs
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: relay-compiler-linux-x64
-          run-id: 47714209549
+          repository: Bushuo/relay
+          name: relay-compiler-linux-musl
+          run-id: ${{ env.R13_NATIVE_RUN_ID }}
           github-token: ${{ github.token }}
-          path: binaries/relay-compiler-linux-x64
+          path: binaries/relay-compiler-linux-musl
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          repository: Bushuo/relay
           name: relay-compiler-macos-arm64
-          run-id: 47714209549
+          run-id: ${{ env.R13_NATIVE_RUN_ID }}
           github-token: ${{ github.token }}
           path: binaries/relay-compiler-macos-arm64
-      - name: Preserve original PPX and assemble compatible native payloads
-        run: |
-          node scripts/test-r13-platforms.mjs
-          node scripts/build-r13-package.mjs
+      - name: Preserve original PPX and assemble static-musl native payloads
+        run: node scripts/build-r13-package.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rescript-relay-r13-package
@@ -64,11 +68,14 @@ jobs:
           - name: Bookworm Linux x64
             os: ubuntu-24.04
             container: debian:bookworm
+            openssl_free: true
           # Existing consumers also build on Noble; validate the SAME tarball.
           - name: Noble Linux x64
             os: ubuntu-24.04
+            openssl_free: false
           - name: macOS ARM64
             os: macos-15
+            openssl_free: false
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 15
@@ -80,7 +87,7 @@ jobs:
         if: matrix.container != ''
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates curl libstdc++6 perl libdigest-sha-perl
+          apt-get install -y --no-install-recommends git ca-certificates curl libstdc++6 perl libdigest-sha-perl file binutils
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -94,4 +101,31 @@ jobs:
       - name: Verify package integrity and test real one-shot v13 generation
         run: |
           (cd r13-package && shasum -a 256 -c SHA256SUMS)
-          node scripts/test-r13-package.mjs r13-package/rescript-relay-4.6.0-rescript13.0.tgz
+          node scripts/test-r13-package.mjs r13-package/rescript-relay-4.6.1-rescript13.0.tgz
+      - name: Prove static Linux compiler starts without OpenSSL libraries
+        if: matrix.openssl_free
+        run: |
+          COMPILER="$(pwd)/r13-smoke-compiler"
+          # Recover the installed compiler from the smoke workspace left by the
+          # previous step is awkward; re-extract the packaged musl payload.
+          mkdir -p /tmp/r13-musl-check
+          tar -xzf r13-package/rescript-relay-4.6.1-rescript13.0.tgz -C /tmp/r13-musl-check
+          cp /tmp/r13-musl-check/package/relay-compiler-linux-musl/relay "$COMPILER"
+          chmod +x "$COMPILER"
+          file "$COMPILER" | tee /tmp/r13-musl-file.txt
+          grep -Eiq 'static' /tmp/r13-musl-file.txt
+          set +e
+          ldd_out=$(ldd "$COMPILER" 2>&1)
+          set -e
+          printf '%s\n' "$ldd_out" | tee /tmp/r13-musl-ldd.txt
+          if printf '%s' "$ldd_out" | grep -Eiq 'libssl|libcrypto|libc\.so'; then
+            echo 'ERROR: packaged Linux compiler is not statically linked' >&2
+            exit 1
+          fi
+          apt-get remove -y --purge --allow-remove-essential openssl libssl3 || true
+          apt-get autoremove -y || true
+          if dpkg -l 'libssl3' 2>/dev/null | grep -E '^ii'; then
+            echo 'ERROR: libssl3 still installed after purge' >&2
+            exit 1
+          fi
+          "$COMPILER" --version
